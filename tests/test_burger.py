@@ -1,55 +1,45 @@
 import pytest
-from unittest.mock import Mock, patch
-from praktikum.burger import Burger
-
-
-@pytest.fixture
-def burger():
-    return Burger()
+from unittest.mock import Mock
 
 
 class TestBurger:
     
-    def test_set_buns_sets_bun(self, burger):
-        bun = Mock()
-        burger.set_buns(bun)
-        assert burger.bun == bun
+    def test_set_buns_sets_bun(self, burger, mock_bun):
+        burger.set_buns(mock_bun)
+        assert burger.bun == mock_bun
 
     @pytest.mark.parametrize("ingredient_index", [0, 1, 2])
-    def test_add_ingredient_appends_to_list(self, burger, ingredient_index):
-        ingredient = Mock()
-        burger.add_ingredient(ingredient)
-        assert ingredient in burger.ingredients
+    def test_add_ingredient_appends_to_list(self, burger, ingredient_index, mock_ingredient):
+        burger.add_ingredient(mock_ingredient)
+        assert mock_ingredient in burger.ingredients
 
-    def test_remove_ingredient_removes_correct_item(self, burger):
-        ing1, ing2, ing3 = Mock(), Mock(), Mock()
-        burger.add_ingredient(ing1)
-        burger.add_ingredient(ing2)
-        burger.add_ingredient(ing3)
+    def test_remove_ingredient_removes_correct_item(self, burger, mock_ingredients):
+        for ing in mock_ingredients:
+            burger.add_ingredient(ing)
+        
         burger.remove_ingredient(1)
-        assert ing2 not in burger.ingredients
+        assert mock_ingredients[1] not in burger.ingredients
         assert len(burger.ingredients) == 2
 
-    @pytest.mark.parametrize("invalid_index", [5, 100]) 
-    def test_remove_ingredient_with_invalid_index_raises(self, burger, invalid_index):
-        ing = Mock()
-        burger.add_ingredient(ing)
+    @pytest.mark.parametrize("invalid_index", [5, 100])
+    def test_remove_ingredient_with_invalid_index_raises(self, burger, invalid_index, mock_ingredient):
+        burger.add_ingredient(mock_ingredient)
         with pytest.raises(IndexError):
             burger.remove_ingredient(invalid_index)
-        assert burger.ingredients == [ing]
+        assert burger.ingredients == [mock_ingredient]
 
-    def test_remove_ingredient_with_negative_index(self, burger):
-        ing1, ing2 = Mock(), Mock()
-        burger.add_ingredient(ing1)
-        burger.add_ingredient(ing2)
+    def test_remove_ingredient_with_negative_index(self, burger, mock_ingredients):
+        for ing in mock_ingredients[:2]:
+            burger.add_ingredient(ing)
+        
         burger.remove_ingredient(-1)
-        assert ing2 not in burger.ingredients
-        assert burger.ingredients == [ing1]
+        assert mock_ingredients[1] not in burger.ingredients
+        assert burger.ingredients == [mock_ingredients[0]]
 
     @pytest.mark.parametrize("bun_price,ing1_price,ing2_price,expected", [
-        (100, 50, 25, 275),
-        (50, 10, 15, 125),
-        (200, 0, 0, 400),
+        (100, 50, 25, 275),  
+        (50, 10, 15, 125),  
+        (200, 0, 0, 400),    
         (0, 100, 100, 200),
     ])
     def test_get_price_calculates_correctly(self, burger, bun_price, ing1_price, ing2_price, expected):
@@ -65,120 +55,95 @@ class TestBurger:
 
         assert burger.get_price() == expected
 
-    def test_get_price_without_bun_raises(self, burger):
-        ing = Mock()
-        ing.get_price.return_value = 30
-        burger.add_ingredient(ing)
+    def test_get_price_without_bun_raises(self, burger, mock_ingredient):
+        burger.add_ingredient(mock_ingredient)
         with pytest.raises(AttributeError):
             burger.get_price()
 
-    def test_get_price_without_ingredients(self, burger):
-        bun = Mock()
-        bun.get_price.return_value = 100
-        burger.set_buns(bun)
+    def test_get_price_without_ingredients(self, burger, mock_bun):
+        burger.set_buns(mock_bun)
         assert burger.get_price() == 200
 
-    def test_move_ingredient(self, burger):
-        ing1, ing2, ing3 = Mock(), Mock(), Mock()
-        burger.add_ingredient(ing1)
-        burger.add_ingredient(ing2)
-        burger.add_ingredient(ing3)
-        burger.move_ingredient(0, 2)
-        assert burger.ingredients[0] == ing2
-        assert burger.ingredients[1] == ing3
-        assert burger.ingredients[2] == ing1
-
-    @pytest.mark.parametrize("index1,index2", [
-        (0, 0),
-        (1, 1),
-        (0, 2),
-        (2, 0), 
-    ])
-    def test_move_ingredient_various_positions(self, burger, index1, index2):
-        ingredients = [Mock() for _ in range(3)]
-        for ing in ingredients:
+    def test_move_ingredient_changes_order(self, burger, mock_ingredients):
+        for ing in mock_ingredients:
             burger.add_ingredient(ing)
+        
         original_order = burger.ingredients.copy()
-        burger.move_ingredient(index1, index2)
-        if index1 != index2:
-            assert burger.ingredients != original_order
+        burger.move_ingredient(0, 2)
+        
+        assert burger.ingredients != original_order
+        assert burger.ingredients[0] == mock_ingredients[1]
+        assert burger.ingredients[1] == mock_ingredients[2]
+        assert burger.ingredients[2] == mock_ingredients[0]
 
-    def test_get_receipt_contains_all_parts(self, burger):
-        bun = Mock()
-        bun.get_name.return_value = "Sesame Bun"
-        bun.get_price.return_value = 100
+    def test_move_ingredient_same_index_no_change(self, burger, mock_ingredients):
+        for ing in mock_ingredients:
+            burger.add_ingredient(ing)
+        
+        original_order = burger.ingredients.copy()
+        burger.move_ingredient(1, 1)
+        
+        assert burger.ingredients == original_order
 
-        ing1 = Mock()
-        ing1.get_name.return_value = "Patty"
-        ing1.get_type.return_value = "filling"
-        ing1.get_price.return_value = 200
-
-        ing2 = Mock()
-        ing2.get_name.return_value = "Cheese"
-        ing2.get_type.return_value = "topping"
-        ing2.get_price.return_value = 50
-
-        burger.set_buns(bun)
-        burger.add_ingredient(ing1)
-        burger.add_ingredient(ing2)
+    def test_get_receipt_contains_all_parts(self, burger, mock_bun, mock_ingredient):
+        burger.set_buns(mock_bun)
+        burger.add_ingredient(mock_ingredient)
 
         receipt = burger.get_receipt()
 
-        assert bun.get_name() in receipt
-        assert ing1.get_name() in receipt
-        assert ing2.get_name() in receipt
+        assert mock_bun.get_name() in receipt
+        assert mock_ingredient.get_name() in receipt
         assert str(burger.get_price()) in receipt
 
     def test_get_receipt_without_bun_raises(self, burger):
         with pytest.raises(AttributeError):
             burger.get_receipt()
 
-    def test_get_receipt_with_ingredients_only(self, burger):
-        bun = Mock()
-        bun.get_name.return_value = "Test Bun"
-        bun.get_price.return_value = 50
-        burger.set_buns(bun)
+    def test_get_receipt_with_ingredients_only(self, burger, mock_bun):
+        burger.set_buns(mock_bun)
         receipt = burger.get_receipt()
-        assert "Test Bun" in receipt
-        assert "100" in receipt  # 50 * 2
+        
+        assert mock_bun.get_name() in receipt
+        assert "100" in receipt 
 
-    def test_get_receipt_format(self, burger):
+    def test_get_receipt_format_correct(self, burger):
         bun = Mock()
         bun.get_name.return_value = "Test Bun"
         bun.get_price.return_value = 100
         
-        ing = Mock()
-        ing.get_name.return_value = "Test Ingredient"
-        ing.get_type.return_value = "test_type"
-        ing.get_price.return_value = 50
+        ingredient = Mock()
+        ingredient.get_name.return_value = "Test Ingredient"
+        ingredient.get_type.return_value = "test_type"
+        ingredient.get_price.return_value = 50
         
         burger.set_buns(bun)
-        burger.add_ingredient(ing)
+        burger.add_ingredient(ingredient)
         
         receipt = burger.get_receipt()
-
-        lines = receipt.split('\n')
-
-        assert "test_type" in receipt.lower()
-        assert "Test Ingredient" in receipt
-        assert "250" in receipt  # 100*2 + 50 = 250
+        
+        expected_lines = [
+            "(==== Test Bun ====)",
+            "= test_type Test Ingredient =",
+            "(==== Test Bun ====)",
+            "",
+            "Price: 250"
+        ]
+        
+        receipt_lines = receipt.split('\n')
+        assert receipt_lines == expected_lines
 
     def test_initial_state(self, burger):
-        """Проверяет начальное состояние бургера"""
         assert burger.bun is None
         assert burger.ingredients == []
 
-    def test_multiple_ingredient_operations(self, burger):
-        """Комплексный тест операций с ингредиентами"""
-        ingredients = [Mock() for _ in range(5)]
-        
-        for ing in ingredients:
+    def test_multiple_ingredient_operations(self, burger, mock_ingredients):
+        for ing in mock_ingredients:
             burger.add_ingredient(ing)
-        assert len(burger.ingredients) == 5
+        assert len(burger.ingredients) == 3
         
-        burger.remove_ingredient(2)
-        assert len(burger.ingredients) == 4
-        assert ingredients[2] not in burger.ingredients
+        burger.remove_ingredient(1)
+        assert len(burger.ingredients) == 2
+        assert mock_ingredients[1] not in burger.ingredients
         
-        burger.move_ingredient(0, 3)
-        assert burger.ingredients[3] == ingredients[0]
+        burger.move_ingredient(0, 1)
+        assert burger.ingredients[1] == mock_ingredients[0]
